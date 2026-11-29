@@ -105,7 +105,9 @@ front end, no user accounts, no notifications existed before session 2. Details:
 
 Claude Code cloud sessions for this repo should use the personal environment **"sport"** (created in
 session 1). It allows `football-data.co.uk` and `www.football-data.co.uk` plus package registries.
-Node.js and Playwright Chromium are preinstalled there (used by the end-to-end test).
+Node.js and Playwright Chromium are preinstalled there (used by the end-to-end test). Its setup script
+(added in session 2) creates `.venv` and installs the project with `pip install -e ".[dev]"` when a fresh
+container starts; the downloaded data (`data/`) is not kept between containers — run `sportpred update`.
 
 ## GitHub workflow
 
