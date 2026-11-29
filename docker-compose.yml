@@ -1,4 +1,5 @@
-# docker compose up -d       -> dashboard on http://localhost:8501, API on http://localhost:8000/docs
+# docker compose up -d       -> dashboard on http://localhost:8501, API on http://localhost:8000/docs,
+#                              Android app on http://localhost:8000/app/ (needs HTTPS for phones: docs/ANDROID_SETUP.md)
 # First run: docker compose run --rm scheduler sportpred update   (downloads history, ~10-15 min)
 #
 # Uses PostgreSQL. To keep the simple SQLite file instead, delete the `db` service and the

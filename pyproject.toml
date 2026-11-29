@@ -25,6 +25,8 @@ dependencies = [
     "streamlit>=1.40",
     "plotly>=5.20",
     "pyyaml>=6.0",
+    "pywebpush>=2.0",
+    "tzdata>=2024.1",
 ]
 
 [project.optional-dependencies]
@@ -38,7 +40,7 @@ sportpred = "sportpred.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-sportpred = ["py.typed"]
+sportpred = ["py.typed", "web/*", "web/vendor/*", "web/icons/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

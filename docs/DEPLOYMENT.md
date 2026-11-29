@@ -36,13 +36,21 @@ docker compose logs -f scheduler     # watch the daily job
 Ports are bound to `127.0.0.1` only. Do **not** expose them to the internet without adding
 authentication (see below).
 
+## Android app
+
+The API server also serves the Android app at `/app/`. Phones need **HTTPS** to install it and to
+receive push notifications — options (Tailscale, Cloudflare Tunnel, small server + Caddy) and the
+install steps are in [`ANDROID_SETUP.md`](ANDROID_SETUP.md). Back up `data/vapid/` (push signing key).
+
 ## Scheduling (automation)
 
 * Docker: the `scheduler` service runs `sportpred schedule --every-hours 12`
-  (update data → settle paper bets → predict → quality checks → report in `data/reports/daily_YYYY-MM-DD.md`).
+  (update data → settle paper bets → predict → quality checks → report in `data/reports/daily_YYYY-MM-DD.md`
+  + Daily Sports Intelligence report) and, every 10 minutes, `tick` (settle users' picks, reminders, push).
 * Without Docker (Linux/macOS cron), e.g. at 08:10 and 17:10 every day:
   ```cron
   10 8,17 * * * cd /path/to/sport && .venv/bin/sportpred daily >> data/daily.log 2>&1
+  */10 * * * * cd /path/to/sport && .venv/bin/sportpred tick >> data/tick.log 2>&1
   ```
   Windows: Task Scheduler → run `.venv\Scripts\sportpred.exe daily` in the project folder.
 * Retraining: the live model is re-fitted on every prediction run (it takes seconds). Re-run
@@ -68,9 +76,10 @@ holds your prediction history and paper-trading ledger, which cannot.
 
 * API keys only in `.env` (git-ignored) or your hosting platform's secret store — never in code.
 * The app never places bets or logs into bookmaker accounts.
-* Authentication: not included because the default deployment is local-only. If you host it,
-  put it behind an authenticating reverse proxy (e.g. Caddy/nginx with basic auth, Cloudflare
-  Access, or Tailscale), or use Streamlit Community Cloud's viewer authentication.
+* Authentication: the Android app and `/api/v1` personal endpoints require an account (hashed
+  passwords, expiring tokens, login throttling). Set `SPORTPRED_ALLOW_SIGNUP=false` once your account
+  exists if the server is reachable from the internet. The Streamlit research dashboard and the original
+  read-only API have no login: keep them private (Tailscale) or behind an authenticating reverse proxy.
 
 ## Hosting options (if you want it online)
 

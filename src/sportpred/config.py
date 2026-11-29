@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     odds_api_regions: str = "uk,eu"
     odds_api_base_url: str = "https://api.the-odds-api.com"
 
+    # Android app / API accounts
+    allow_signup: bool = True  # set SPORTPRED_ALLOW_SIGNUP=false once your account exists
+    token_days: int = 90
+    # Web Push (VAPID). Leave empty: a key pair is generated on first use and stored in <data_dir>/vapid/.
+    vapid_private_key_file: Path | None = None
+    vapid_subject: str = "mailto:admin@localhost"  # push services want a contact; set your own in .env
+
     @field_validator("odds_api_key", mode="before")
     @classmethod
     def _empty_key_is_none(cls, v):

@@ -64,3 +64,52 @@ Every prediction lists *"Injuries, suspensions and line-ups are NOT included"* u
   feeds that scrape Pinnacle's website (unclear legality and reliability).
 * Any dataset without clear provenance, and any generated/simulated data presented as real.
   Simulated data exists **only** inside `tests/` and is labelled `simulated` in the database.
+
+## 6. Multi-sport expansion — provider evaluation (session 2)
+
+The Android app is built for many sports, but **a sport is only switched on when a real, licensed data
+source is connected**. Until then the app lists it as "not connected". Prices below come from
+providers' public pages or third-party summaries (Nov 2026) — verify before subscribing.
+
+### Sports, by how ready they are
+
+| Sport | Historical results | Historical odds incl. closing | Player / advanced stats | Injuries / line-ups | Verdict |
+|---|---|---|---|---|---|
+| Football | ✅ free (football-data.co.uk) | ✅ free | shots, xG (from 2026/27) free; deeper stats paid | paid (API-Football, Sportmonks) | **connected** |
+| Tennis | ✅ free (tennis-data.co.uk) | ✅ free (one snapshot per match) | serve/return stats: Jeff Sackmann datasets (non-commercial licence) | — (withdrawals appear in results) | **next — free** |
+| Basketball (NBA/EuroLeague) | paid APIs (API-Sports basketball ~$10–30/mo); unofficial NBA stats endpoints have restrictive terms | paid (The Odds API historical, SportsDataIO) | paid | paid | needs budget |
+| NFL / NCAA | open community datasets (e.g. nflverse) — check licence and whether betting lines are included | scattered / paid | play-by-play open data | paid | needs licence review |
+| MLB / NHL | official stats APIs exist but terms restrict use; paid alternatives | paid | paid | paid | needs budget |
+| Rugby, volleyball, cricket, MMA, boxing, handball, motorsport | patchy free data | mostly paid / unavailable | varies | rarely | not planned |
+
+### Providers worth integrating (in order)
+
+| Provider | Covers | Free tier | Paid (indicative) | Notes |
+|---|---|---|---|---|
+| football-data.co.uk | football results, stats, odds incl. closing | ✅ all | — | connected |
+| tennis-data.co.uk | ATP/WTA results + bookmaker odds | ✅ all | — | next integration; host must be allowed in the cloud environment |
+| The Odds API | live odds, 70+ sports | 500 credits/month | ~$30/mo (20k credits), $59, $249 | client already implemented (needs key); best route to fresher odds and to other sports' odds |
+| API-Football / API-Sports | football + basketball, hockey, baseball, NFL… fixtures, line-ups, injuries, odds | 100 requests/day | ~$19–39/mo per sport | best value for injuries/line-ups |
+| Sportmonks | football (+ cricket, F1) with xG, line-ups, injuries, odds | trial | ~€29–€99+/mo | broad football coverage |
+| football-data.org | football fixtures/results for 12 competitions | 10 calls/min | €12–49/mo | no odds, no injuries on free tier |
+| Sportradar / Stats Perform (Opta) | everything, official | — | enterprise contracts (thousands per month) | not realistic for a personal project |
+
+### Estimated ongoing costs
+
+| Setup | Monthly cost |
+|---|---|
+| Today: football from football-data.co.uk, app on your PC via Tailscale, Web Push | **€0** |
+| + small cloud server (always on, reachable anywhere) | ~€4–6 |
+| + The Odds API (fresher odds, other sports' odds) | ~$30 |
+| + API-Football Pro (injuries, line-ups) | ~$19 per sport |
+| Full multi-sport build with paid feeds for 3–4 sports | roughly $100–200 |
+
+Push notifications cost nothing (Web Push via the browser vendor's push service; no Firebase plan needed).
+
+### How a new provider plugs in
+
+New providers go in `src/sportpred/data/` and must (1) write matches/odds through
+`data/ingest.upsert_matches_and_odds` (or new sport-specific tables), (2) record a `DataUpdate` row with
+status, row counts and a message, (3) never mark a match `finished` from anything but verified results,
+and (4) be listed in `/api/v1/sports` with an honest status. The suggestion, strategy, slip and settlement
+layers work on the shared `matches` / `predictions` / `odds` tables, so they need no rewrite.

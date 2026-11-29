@@ -19,7 +19,11 @@ bookmakers' closing prices.
 * Backtests strategies on out-of-sample predictions with realistic prices, staking rules, drawdowns,
   closing line value (CLV), baselines and Monte Carlo simulation.
 * Logs paper bets automatically and settles them, so the model is also tested going forward.
-* 7-page dashboard (Streamlit), REST API (FastAPI), command line, Docker deployment, 56 automated tests.
+* **Android app** (installable, dark UI, push notifications): Best Suggestions, Strategies, Test My Picks
+  (simulated slips with frozen odds), My Picks with automatic settlement on verified results, Daily
+  Sports Intelligence and Performance — see [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md).
+* 7-page research dashboard (Streamlit), REST API (FastAPI), command line, Docker deployment, 93 automated
+  tests including an end-to-end test of the whole pick lifecycle in Android phone emulation.
 
 ## Honest results (out-of-sample, Jul 2019 → Nov 2026, 20 leagues, 53,459 matches)
 
@@ -54,7 +58,15 @@ sportpred predict
 streamlit run app/main.py # opens the dashboard at http://localhost:8501
 ```
 
-Every day afterwards: `sportpred daily` (or let the Docker scheduler do it). Docker, cron, backups
+Every day afterwards: `sportpred daily` (or let the Docker scheduler do it).
+
+### Android app
+```bash
+sportpred create-user yourname    # your app account
+sportpred serve-api               # app at http://127.0.0.1:8000/app/ , API docs at /docs
+sportpred schedule                # keeps settling picks and sending notifications
+```
+To use it on your phone (HTTPS, install, push) follow [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md). Docker, cron, backups
 and hosting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ### Optional API key (live odds)
@@ -74,7 +86,11 @@ and hosting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 | `sportpred predict` | predictions for upcoming fixtures |
 | `sportpred settle` | settle paper bets |
 | `sportpred daily` | update → settle → predict → quality → report |
-| `sportpred serve-api` | REST API at http://127.0.0.1:8000/docs |
+| `sportpred serve-api` | REST API at http://127.0.0.1:8000/docs and the Android app at `/app/` |
+| `sportpred create-user NAME` | create an app account (works even with sign-up disabled) |
+| `sportpred tick` | settle simulated picks with verified results, reminders, push notifications |
+| `sportpred report --kind morning` | store a Daily Sports Intelligence report |
+| `sportpred schedule` | run forever: daily job every 12 h + tick every 10 min |
 | `python scripts/league_screening.py` | league × market × model screening report |
 | `python scripts/research_tables.py` | pooled backtests, CLV by season, anchor comparison |
 
@@ -94,11 +110,14 @@ and hosting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 |---|---|
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Phase 1: AI coding tool, stack, sport/league/market choice, providers & costs, critical review |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | system diagram, components, database, leakage protections |
-| [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | every provider: coverage, depth, cost, limits, licensing, weaknesses |
+| [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | data providers: coverage, depth, cost, limits, licensing, weaknesses; multi-sport evaluation and cost estimate |
 | [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | training data, features, algorithms, results, limitations, update history |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | install, Docker, scheduling, backups, monitoring, security |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | phases and research backlog |
-| [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) | done / next / known bugs — read first when resuming |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | development roadmap: phases and research backlog |
+| [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) | project status: gap analysis, done / next / known bugs — read first when resuming |
+| [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md) | the Android app: why a PWA, HTTPS options, install, push, troubleshooting |
+| [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md) | every endpoint, authentication, objects |
+| [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md) | how to run tests, what is covered, manual checklist |
 | [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md) | rules for AI coding agents working on this repo |
 
 ## Data credits

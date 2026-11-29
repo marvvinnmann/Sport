@@ -1,86 +1,121 @@
-# Development status
+# Development status (project status)
 
-_Last updated: 2026-11-25 (session 1). Read this first when resuming work._
+_Last updated: 2026-11-25 (session 2 — Android app extension). Read this first when resuming work.
+This file is the project's PROJECT_STATUS document._
 
 ## Where we are
 
-Phases 1–3 of the brief are complete in a first iteration; Phases 4–5 are partly done
-(see `docs/ROADMAP.md`). The application works end to end on real data:
+* **Research platform (session 1):** data pipeline, models, walk-forward evaluation, Streamlit dashboard,
+  research API — complete and unchanged.
+* **Android sports-intelligence app (session 2):** installable web app with Best Suggestions,
+  Strategies, Test My Picks, My Picks, settlement, notifications, Daily Intelligence and Performance,
+  served by the same server and database. The full pick lifecycle is tested end to end.
 
 ```
-sportpred update → sportpred evaluate → sportpred predict → streamlit run app/main.py
+sportpred update → sportpred predict → sportpred serve-api (app at /app/) + sportpred schedule
 ```
 
-## Completed (implemented AND tested)
+## Existing architecture (inspected at the start of session 2)
+
+Python 3.11+ · FastAPI · SQLAlchemy (SQLite default / PostgreSQL) · Streamlit · pandas / SciPy / LightGBM ·
+Typer CLI · Docker compose · GitHub Actions. Data: football-data.co.uk (connected), The Odds API (optional
+client). Models: market consensus (live default), blend, Dixon-Coles, Elo, LightGBM, ensemble. No mobile
+front end, no user accounts, no notifications existed before session 2. Details: `docs/ARCHITECTURE.md`.
+
+## Extension plan and gap analysis (master prompt "Android sports intelligence app")
+
+✅ done and tested · 🟡 partly done · ⬜ not started · ⛔ blocked by missing data provider / money
+
+| # | Requirement | Status | Notes |
+|---|---|---|---|
+| 1 | Inspect existing project, integration plan, status file | ✅ | this file; nothing existing was removed or rebuilt |
+| 2 | Android app connected to the existing backend | ✅ | installable web app (PWA) at `/app/`, same FastAPI server and database; choice explained in `docs/ANDROID_SETUP.md` |
+| 2 | Play Store package | ⬜ | possible later via Trusted Web Activity wrapper, no rewrite |
+| 3 | Multi-sport data (basketball, tennis, NFL, MLB, NHL, …) | ⛔/⬜ | only football has a connected source. Tennis (free) is next; the others need paid providers — evaluation and costs in `docs/DATA_SOURCES.md` §6 |
+| 3 | Advanced football stats | 🟡 | shots, shots on target, corners, cards, xG (from 2026/27) stored; xA, possession, pressing not available from the free source |
+| 3 | Odds: 1X2, over/under, Asian handicap, pre-closing + closing, best price, bookmaker differences | ✅ | stored; player props, team totals, period markets ⛔ (no provider) |
+| 3 | Injuries, suspensions, line-ups, weather, coaching changes | ⛔ | no provider connected; every prediction lists this as missing information |
+| 3 | Source + timestamp for all data; missing data handled transparently | ✅ | `data_updates` audit log, `source`, `collected_at`, data labels |
+| 4 | Probability engine, calibration, walk-forward, per league/market tracking | ✅ | from session 1 (multi-sport ⬜) |
+| 5 | BEST SUGGESTIONS: ranking, classes, risk, stake range, reasons, uncertainties, freshness, filters, sorting, "no qualifying opportunities" message | ✅ | `services/suggestions.py`, ranking formula documented in the code |
+| 6 | BETTING STRATEGIES: single, multiple (correlation rule), low-variance, value, bankroll, by league | ✅ | historical status from `reports/strategy_evidence.csv`; sport-specific = football only |
+| 7 | TEST MY PICKS: slip, singles / multiple, virtual stake, combined odds / probability / return / profit, frozen snapshot | ✅ | snapshot made by the server; never overwritten |
+| 8 | MY PICKS: tabs, detail history, statistics by sport / league / market / strategy / month, charts | ✅ | |
+| 9 | Notifications: reminders, kick-off, result, settled, daily summary, data changes; preferences; dedupe; multi-device; delivery status; postponed / abandoned / cancelled / void; time zones; deep links | ✅ | Web Push (VAPID) + in-app inbox. **Live match status ⛔** (kick-off = scheduled time); **injury/line-up alerts ⛔** |
+| 9 | Result settlement engine, market-specific rules, verified results only | ✅ | 1X2, double chance, over/under (incl. quarter lines), Asian handicap (incl. quarter lines), BTTS, multiples |
+| 10 | DAILY SPORTS INTELLIGENCE (morning / update / evening) | ✅ | changes and market movements versus the previous prediction run |
+| 11 | Backtesting integration; four separate datasets; strategy status labels | ✅ | performance by odds range only via the low-variance strategy 🟡 |
+| 12 | Database / backend extension without duplication | ✅ | 7 new tables in the existing schema; `/api/v1` router added to the existing API |
+| 13 | Navigation (8 areas) | ✅ | 5 bottom tabs (Home, Suggestions, Test picks, My picks, More) + More menu (Sports, Strategies, Performance, Daily intelligence, Notifications, Settings) |
+| 14 | Professional dark UI, charts, accessible labels, explanations | ✅ | validated colour palette; classes always shown with icon + text |
+| 15 | Security, privacy, responsible use | ✅ | scrypt password hashes, hashed tokens, throttling, per-user isolation, data export and deletion, virtual stake limits, help links; no real-money betting |
+| 16 | Tests incl. complete workflow end to end | ✅ | 93 tests; Pixel 7 emulation of the whole lifecycle. Real-phone push and load tests: manual (see `docs/TESTING_GUIDE.md`) |
+| 18 | Documentation | ✅ | README, `docs/ANDROID_SETUP.md`, `docs/API_DOCUMENTATION.md`, `docs/TESTING_GUIDE.md`, updated ROADMAP (development roadmap), DATA_SOURCES (data providers), ARCHITECTURE, DEPLOYMENT |
+
+### Files added in session 2
+`src/sportpred/auth.py`, `src/sportpred/api/app_api.py`, `src/sportpred/services/{users,slips,settlement,notifications,suggestions,strategies,evidence,reports}.py`,
+`src/sportpred/web/` (index.html, app.js, pages.js, components.js, api.js, styles.css, sw.js, manifest, icons, vendored Preact+htm),
+`reports/strategy_evidence.csv`, `tests/test_app_backend.py`, `tests/test_e2e_app.py`, `tests/e2e/app_flow.e2e.js`, new docs.
+
+### Files modified in session 2
+`db.py` (new tables), `config.py` (account/push settings), `api/main.py` (router + app mount), `cli.py` (`tick`,
+`report`, `create-user`, scheduler tick), `services/jobs.py` (daily job settles picks and stores reports),
+`scripts/research_tables.py` (strategy evidence), `pyproject.toml` (pywebpush, tzdata, web files), CI workflow.
+
+### Compatibility notes
+* New tables are created automatically on start-up (`create_all`); existing tables are untouched. Future
+  *changes* to existing columns will need a migration tool (Alembic) — not needed yet.
+* The app needs HTTPS for install and push (see `docs/ANDROID_SETUP.md`).
+
+## Earlier work (session 1, still valid)
 
 | Area | What | Verified by |
 |---|---|---|
-| Data | football-data.co.uk downloader + parser for every column layout 2012/13–2026/27 (Bb*, Pinnacle P/PS, Betfair, Betfred vs Betfair-draw clash, closing odds, xG, AH lines) | `tests/test_parser.py`; real ingest of 301 files, 0 failures |
-| Data | upsert ingest with audit log + file hashes, unchanged-file skip, finished-never-downgraded, rescheduled → superseded, stale fixtures | `tests/test_ingest_quality.py` |
-| Data | quality checks: missing results, duplicates, team twice/day, implausible goals/margins, shots, season completeness, odds coverage, freshness, non-live labels | tests + run on real DB |
-| Data | manual CSV import with honest live/sample/simulated label | tests + dashboard |
-| Data | The Odds API client (optional) | parser unit-tested with recorded-format data; **not tested against the live API (no key)** |
-| Maths | implied prob, overround, margin, de-vig (multiplicative/power/Shin), EV, edge, Kelly, CLV | `tests/test_odds.py` |
-| Models | Dixon-Coles (analytic gradient, time decay, ridge, promoted-team prior, bootstrap intervals) | gradient check; recovers simulated strengths (r > 0.9) |
-| Models | Elo (no same-day leakage, season regression, newcomer prior) + ordered logit | tests |
-| Models | LightGBM challenger; log-linear pooling (blend, ensemble) | walk-forward on 20 leagues |
-| Validation | walk-forward engine with leakage guard; future-poisoning test | `test_walk_forward_has_no_lookahead` |
-| Validation | metrics (log loss, Brier, RPS, ECE, calibration table, bootstrap CIs, paired comparison) | tests |
-| Betting | backtest (price sources, CLV, baselines, EV sensitivity), staking (flat/fractional Kelly + caps, NumPy fast path), Monte Carlo (500 runs ≈ 8 s) | tests + dashboard (Playwright run) |
-| Live | predictions with verdicts (value / insufficient evidence / no bet), reasons, missing info, explanations; append-only storage; paper bets + settlement | end-to-end test + real run on 12 fixtures |
-| Live | **market consensus** (default) and **blend** models, market-move uncertainty band, anchor Pinnacle → market average → Exchange | tests + real run |
-| Apps | 7-page Streamlit dashboard | AppTest renders every page; Playwright screenshots with real data, 0 exceptions |
-| Apps | FastAPI (health, status, leagues, fixtures, predictions, detail, performance, paper bets, quality, calculator, backtest) | `test_api_endpoints` |
-| Ops | CLI, daily job + report, scheduler loop, backup script, CI workflow | CLI runs on real data |
-| Ops | Dockerfile + docker compose (PostgreSQL) | compose file validated; regular (non-editable) pip install verified incl. config discovery; **image build NOT completed** — the sandbox's build containers had no internet access |
-| Research | 20-league × 6-model screening, pooled backtests, CLV by season, anchor comparison (`scripts/research_tables.py`) | `reports/` |
-
-Test suite: **56 tests passing** (`pytest`), lint clean (`ruff`).
+| Data | football-data.co.uk downloader + parser for every column layout 2012/13–2026/27; audit log; quality checks; CSV import | `test_parser.py`, `test_ingest_quality.py`; 301 real files, 0 failures |
+| Models | Dixon-Coles, Elo, LightGBM, blend, ensemble, market consensus; walk-forward with leakage test | `test_models.py`; 53,459 out-of-sample matches |
+| Betting | odds maths, backtests, staking, Monte Carlo | `test_odds.py`, `test_backtest_staking.py` |
+| Apps | Streamlit dashboard (7 pages), research API | AppTest + Playwright |
+| Ops | CLI, daily job, Docker compose (image build untested), backups, CI | |
 
 ## Next steps (in priority order)
 
-1. **Paper trade** for at least 3 months with the default market-consensus settings; review Model Performance →
-   Paper trading weekly. Compare its CLV with the backtest (positive CLV is the go/no-go signal).
-2. Build and run the Docker image on a normal machine (`docker compose build && docker compose up`) and
-   fix anything environment-specific.
-3. With an Odds API key: wire `refresh_live_odds` into `daily_job` and measure how many best-price
-   opportunities still exist at the time you could act on them.
-4. Walk-forward hyper-parameter tuning of Dixon-Coles (ξ, ridge) and GBM with nested validation.
-5. Asian handicap / BTTS markets (score matrix and stored AH odds are ready).
-6. Tennis module (tennis-data.co.uk).
+1. **Run the app on your phone** (`docs/ANDROID_SETUP.md`) and paper-trade for at least 3 months.
+2. **Tennis** as the second sport (tennis-data.co.uk: free results + odds) — needs the host allowed in the
+   cloud environment, a parser and a player-rating model.
+3. With an Odds API key: fresher odds in the daily job (closer to kick-off), and odds movement history.
+4. Docker image build on a normal machine; optional Play Store wrapper (Trusted Web Activity).
+5. Injury / line-up provider (e.g. API-Football, ~$19/month) once paper trading justifies it.
+6. Alembic migrations before changing existing columns; load testing.
 
 ## Known bugs / limitations
 
-* **Odds snapshots are Tue/Fri.** football-data.co.uk collects pre-closing odds once; live "best
-  prices" may have moved by the time you see them. Odds age is shown and stale odds are flagged.
-* **No injuries/line-ups/cup matches.** Every prediction lists this as missing information.
-* **Pinnacle data ended in 2025/26.** The live anchor is now the de-vigged market average (Exchange
-  as last resort). Backtest evidence for this anchor in the newest seasons is thin (≈300 bets).
-* **Uncertainty for the blend** combines Dixon-Coles bootstrap spread with the typical pre-close price
-  move; it does not capture model mis-specification.
-* **Database size:** the full 20-league research database is ~0.5 GB in SQLite (odds table). The
-  default 12-league install is smaller. Compaction is on the roadmap.
-* `backtest_runs` table exists but backtests are not yet saved to it (results are shown, downloadable as CSV).
-* The Docker image has not been built successfully yet (the development sandbox blocks internet access
-  inside build containers). Run `docker compose build` on your machine and report any error.
-* The dashboard caches data for 60 s; after an update use the ⋮ menu → *Clear cache* or wait a minute.
+* **Only football has data.** Other sports are listed as "not connected" in the app.
+* **Odds snapshots are Tue/Fri.** Best prices may have moved by the time you see them; odds age is shown.
+* **No live scores, injuries or line-ups.** "Event started" = scheduled kick-off; predictions list missing information.
+* **Pinnacle data ended in 2025/26.** Live anchor = de-vigged market average; recent evidence is thin (≈300 bets).
+* **Push delivery to a real phone was not testable in the sandbox** (no real device / Google push service);
+  the code path is tested with a stand-in sender. Use *Send test notification* after installing.
+* Settlement waits for football-data.co.uk results (published a few times per week); picks can show
+  "awaiting result" for a day or two.
+* Database size: ~0.5 GB for the full 20-league research database; the default 12-league install is smaller.
+* The Docker image has not been built successfully yet (sandbox limitation) — run `docker compose build`.
+* `backtest_runs` table exists but backtests are not yet saved to it.
 
 ## How the cloud development environment is set up
 
 Claude Code cloud sessions for this repo should use the personal environment **"sport"** (created in
 session 1). It allows `football-data.co.uk` and `www.football-data.co.uk` plus package registries.
-The Default environment blocks football-data.co.uk.
+Node.js and Playwright Chromium are preinstalled there (used by the end-to-end test).
 
 ## GitHub workflow
 
 * `main` is the default branch and holds the reviewed code.
-* New work happens on a separate branch and reaches `main` through a pull request, so every change
-  can be reviewed before it lands.
-* Every push and pull request runs the CI checks (`ruff` + the full `pytest` suite,
-  `.github/workflows/ci.yml`). Merge only when they pass.
+* New work happens on a separate branch and reaches `main` through a pull request.
+* Every push and pull request runs CI (lint + full test suite including the Android end-to-end test).
 
 ## Session log
 
 | Session | Date | Summary |
 |---|---|---|
-| 1 | 2026-11-25 | Research, full MVP + Phase 3 models, 20-league walk-forward screening, dashboard, API, tests, docs. GitHub access connected; code published to `main`; CI passing |
+| 1 | 2026-11-25 | Research, full MVP + Phase 3 models, 20-league walk-forward screening, dashboard, API, tests, docs. GitHub connected; `main` created; CI passing |
+| 2 | 2026-11-25 | Android app extension: accounts, Best Suggestions, Strategies, Test My Picks, My Picks, settlement engine, Web Push notifications, Daily Intelligence, Performance; 37 new tests incl. end-to-end |
