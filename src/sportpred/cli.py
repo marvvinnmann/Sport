@@ -170,19 +170,75 @@ def daily(verbose: bool = False) -> None:
 
 
 @app.command()
-def schedule(every_hours: float = typer.Option(12.0, help="Run the daily job every N hours")) -> None:
-    """Run the daily job forever on a fixed interval (used by docker compose 'scheduler')."""
+def tick() -> None:
+    """Settle simulated picks with verified results, create reminders/summaries, send push notifications."""
+    from sportpred.db import session_scope
+    from sportpred.services.jobs import app_tick
+
+    with session_scope() as s:
+        out = app_tick(s)
+    typer.echo(json.dumps(out, default=str))
+
+
+@app.command()
+def report(kind: str = typer.Option("morning", help="morning | update | evening")) -> None:
+    """Build and store a Daily Sports Intelligence report now."""
+    from sportpred.db import session_scope
+    from sportpred.services.reports import build_report, evening_report, store_report
+
+    with session_scope() as s:
+        content = evening_report(s) if kind == "evening" else build_report(s, kind)
+        row = store_report(s, kind, content)
+        typer.echo(f"Stored {kind} report #{row.id}: {content.get('summary')}")
+
+
+@app.command("create-user")
+def create_user(username: str, password: str = typer.Option(..., prompt=True, hide_input=True,
+                                                            confirmation_prompt=True)) -> None:
+    """Create an app account from the terminal (works even when sign-up is disabled)."""
+    from sportpred import auth
+    from sportpred.config import get_settings
+    from sportpred.db import session_scope
+
+    settings = get_settings()
+    original = settings.allow_signup
+    settings.allow_signup = True
+    try:
+        with session_scope() as s:
+            auth.register(s, username, password)
+        typer.echo(f"Account '{username.lower()}' created.")
+    except auth.AuthError as exc:
+        raise typer.Exit(f"Error: {exc}") from exc
+    finally:
+        settings.allow_signup = original
+
+
+@app.command()
+def schedule(every_hours: float = typer.Option(12.0, help="Run the full daily job every N hours"),
+             tick_minutes: float = typer.Option(10.0, help="Settle picks / send notifications every N minutes")) -> None:
+    """Run forever: the daily job every N hours and the notification tick every M minutes."""
     import time
 
-    from sportpred.services.jobs import daily_job
+    from sportpred.db import session_scope
+    from sportpred.services.jobs import app_tick, daily_job
 
     _setup_logging(False)
+    log = logging.getLogger("scheduler")
+    next_daily = 0.0
     while True:
+        now = time.monotonic()
+        if now >= next_daily:
+            try:
+                daily_job(progress=typer.echo)
+            except Exception as exc:  # keep the scheduler alive; the error is logged
+                log.exception("daily job failed: %s", exc)
+            next_daily = now + every_hours * 3600
         try:
-            daily_job(progress=typer.echo)
-        except Exception as exc:  # keep the scheduler alive; the error is logged
-            logging.getLogger("scheduler").exception("daily job failed: %s", exc)
-        time.sleep(every_hours * 3600)
+            with session_scope() as s:
+                app_tick(s)
+        except Exception as exc:
+            log.exception("tick failed: %s", exc)
+        time.sleep(tick_minutes * 60)
 
 
 @app.command("serve-api")

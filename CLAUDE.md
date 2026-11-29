@@ -7,7 +7,8 @@ and Cursor. Read `DEVELOPMENT_STATUS.md` first — it says what is done, what is
 `sportpred` is a football (soccer) prediction and value-bet **research** platform. It downloads free
 results/odds from football-data.co.uk, fits probability models (Dixon-Coles, Elo, LightGBM, a
 market blend and the default market-consensus model), validates them walk-forward against bookmaker closing prices, and shows predictions,
-backtests and paper-trading results in a Streamlit dashboard and a FastAPI API. It never places bets.
+backtests and paper-trading results in a Streamlit dashboard and a FastAPI API, plus an installable
+Android web app (Best Suggestions, Strategies, Test My Picks, My Picks, notifications). It never places bets.
 
 ## Commands
 ```bash
@@ -42,3 +43,9 @@ sportpred serve-api              # API at :8000/docs
 * Pandas ≥ 3: `.to_numpy()` may return read-only arrays — copy before in-place edits.
 * Charts: palette and helpers in `app/common.py` (`SERIES`, `style_fig`); one y-axis per chart.
 * New data providers go in `src/sportpred/data/` and must write a `DataUpdate` audit row.
+* Android app: no build step. Edit `src/sportpred/web/*.js` (Preact + htm tagged templates) and reload.
+  App API lives in `src/sportpred/api/app_api.py` (`/api/v1`); every personal query must filter by the
+  logged-in user. Saved slips are snapshots — never update them from newer predictions.
+* Settlement only from matches with status `finished` (provider results files). Add a rule to
+  `services/settlement.settle_market` and a test before supporting a new market.
+* After changing the app, run `pytest tests/test_e2e_app.py` (Pixel 7 emulation of the full pick lifecycle).

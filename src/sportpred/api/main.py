@@ -35,6 +35,33 @@ def _startup() -> None:
     init_db()
 
 
+# Android app: REST endpoints under /api/v1 and the installable web app under /app/
+from pathlib import Path as _Path  # noqa: E402
+
+from fastapi.responses import FileResponse, RedirectResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from sportpred.api.app_api import router as _app_router  # noqa: E402
+
+app.include_router(_app_router)
+_WEB_DIR = _Path(__file__).resolve().parents[1] / "web"
+
+
+@app.get("/", include_in_schema=False)
+def _root() -> RedirectResponse:
+    return RedirectResponse("/app/")
+
+
+@app.get("/app/sw.js", include_in_schema=False)
+def _service_worker() -> FileResponse:
+    # served with no-cache so app updates reach phones quickly
+    return FileResponse(_WEB_DIR / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+if _WEB_DIR.exists():
+    app.mount("/app", StaticFiles(directory=_WEB_DIR, html=True), name="app")
+
+
 def _clean(obj):
     """Make pandas/numpy values JSON-safe (NaN -> None)."""
     if isinstance(obj, dict):

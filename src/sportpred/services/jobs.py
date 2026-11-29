@@ -25,10 +25,48 @@ def daily_job(progress: Callable[[str], None] = print) -> Path:
     settled = settle_paper_bets()
     progress("3/4 Generating predictions…")
     pred = generate_predictions(ms=ms, progress=progress)
-    progress("4/4 Running data quality checks and writing report…")
+    progress("4/4 Running data quality checks and writing reports…")
     with session_scope() as s:
         issues = run_quality_checks(s, ms.leagues)
+        app_tick(s)  # settle users' simulated picks with any new results, send notifications
+        store_intelligence_report(s)
     return write_daily_report(results, failed, settled, pred, issues)
+
+
+def store_intelligence_report(session, now: dt.datetime | None = None) -> str:
+    """Morning report once per day; later runs on the same day store an 'update' report only when the
+    published predictions changed (the report lists what changed); evening summary after 20:00 UK."""
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import select
+
+    from sportpred.db import DailyReport, utcnow
+    from sportpred.services.reports import build_report, evening_report, store_report
+
+    now = now or utcnow()
+    uk = now.replace(tzinfo=dt.UTC).astimezone(ZoneInfo("Europe/London"))
+    day_start = uk.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(dt.UTC).replace(tzinfo=None)
+    today = session.execute(select(DailyReport).where(DailyReport.created_at >= day_start)).scalars().all()
+    if uk.hour >= 20 and not any(r.kind == "evening" for r in today):
+        store_report(session, "evening", evening_report(session, now))
+        return "evening"
+    if not any(r.kind == "morning" for r in today):
+        store_report(session, "morning", build_report(session, "morning", now))
+        return "morning"
+    content = build_report(session, "update", now)
+    last_run = max((r.prediction_run_id for r in today if r.prediction_run_id), default=None)
+    if content.get("prediction_run_id") and content.get("prediction_run_id") != last_run and \
+            (content.get("changed_predictions") or content.get("market_movements")):
+        store_report(session, "update", content)
+        return "update"
+    return "none"
+
+
+def app_tick(session, now: dt.datetime | None = None) -> dict:
+    """Settle simulated picks, create reminders/summaries and push notifications (every few minutes)."""
+    from sportpred.services.notifications import tick
+
+    return tick(session, now)
 
 
 def write_daily_report(results, failed, settled, pred, issues) -> Path:

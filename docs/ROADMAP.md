@@ -1,4 +1,4 @@
-# Roadmap
+# Roadmap (development roadmap)
 
 Phases follow the original project brief. ✅ done · 🟡 partly done · ⬜ not started.
 
@@ -47,3 +47,20 @@ Phases follow the original project brief. ✅ done · 🟡 partly done · ⬜ no
    literature). Track which bookmakers the recommended prices come from.
 5. **Tennis** (tennis-data.co.uk: results + odds since 2001): player Elo with surface adjustments.
 6. **Availability data** (API-Football injuries/line-ups, ~$19/month) — only after 1–4.
+
+## Phase 6 — Android sports-intelligence app (session 2) ✅ first iteration
+- ✅ Installable Android web app (PWA) served by the existing server: Home, Best Suggestions, Strategies,
+  Test My Picks, My Picks, Performance, Daily Intelligence, Sports, Notifications, Settings
+- ✅ Accounts (hashed passwords and tokens, throttling), data export and deletion, virtual stake limits
+- ✅ Frozen odds/prediction snapshots; market-specific settlement on verified results only
+- ✅ Web Push + in-app notifications with preferences, deduplication, reminders and daily summary
+- ✅ Daily Sports Intelligence reports; strategy evidence incl. doubles; four separated datasets
+- ✅ End-to-end test of the whole pick lifecycle in Android phone emulation (CI)
+- ⬜ Play Store package (Trusted Web Activity wrapper)
+- ⬜ Live match status and injury / line-up alerts (need a provider)
+
+## Phase 7 — More sports (next)
+1. Tennis via tennis-data.co.uk (free): parser, surface-aware player Elo, match-winner market, settlement rules
+   for retirements (void vs settled depends on bookmaker rules — make it configurable).
+2. Odds for other sports via The Odds API (needs key, ~$30/month).
+3. Basketball / NFL / MLB / NHL only with a licensed historical data source (see `docs/DATA_SOURCES.md` §6).

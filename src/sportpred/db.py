@@ -204,6 +204,143 @@ class BacktestRun(Base):
     summary: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+# --------------------------------------------------------------------------- app users (Android app)
+#
+# Four datasets are kept strictly apart:
+#   1. historical backtests        -> data/reports/walkforward_*.parquet (never in these tables)
+#   2. live model predictions       -> `predictions` (append-only)
+#   3. system paper trading         -> `paper_bets` (automatic, one per value recommendation)
+#   4. user-selected simulated picks -> `slips` + `slip_legs` (what a person chose in the app)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    timezone: Mapped[str] = mapped_column(String(60), default="Europe/London")
+    # notification preferences, virtual bankroll, responsible-gambling limits (see services.users)
+    settings: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class AuthToken(Base):
+    __tablename__ = "auth_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # sha256; raw token never stored
+    device_label: Mapped[str | None] = mapped_column(String(120))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime)
+
+
+class Slip(Base):
+    """A simulated bet slip (single or multiple). No real money; never sent to a bookmaker."""
+
+    __tablename__ = "slips"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(36), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    kind: Mapped[str] = mapped_column(String(12))  # single | multiple
+    source: Mapped[str] = mapped_column(String(60), default="custom")  # best_suggestions | strategy:<key> | custom
+    stake: Mapped[float] = mapped_column(Float)
+    combined_odds: Mapped[float] = mapped_column(Float)
+    combined_prob: Mapped[float | None] = mapped_column(Float)
+    expected_value: Mapped[float | None] = mapped_column(Float)
+    potential_return: Mapped[float] = mapped_column(Float)
+    first_event_start: Mapped[dt.datetime] = mapped_column(DateTime, index=True)  # UTC
+    last_event_start: Mapped[dt.datetime] = mapped_column(DateTime)  # UTC
+    status: Mapped[str] = mapped_column(String(12), default="open", index=True)
+    # open | won | lost | void | half_won | half_lost | cancelled
+    returns: Mapped[float | None] = mapped_column(Float)
+    pnl: Mapped[float | None] = mapped_column(Float)
+    settled_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    note: Mapped[str | None] = mapped_column(Text)
+
+
+class SlipLeg(Base):
+    """One selection on a slip, with a frozen snapshot of odds and prediction at selection time."""
+
+    __tablename__ = "slip_legs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slip_id: Mapped[int] = mapped_column(ForeignKey("slips.id", ondelete="CASCADE"), index=True)
+    match_id: Mapped[int] = mapped_column(ForeignKey("matches.id"), index=True)
+    prediction_id: Mapped[int | None] = mapped_column(ForeignKey("predictions.id"))
+    market: Mapped[str] = mapped_column(String(10))  # 1X2 | OU | AH | DC | BTTS
+    selection: Mapped[str] = mapped_column(String(10))  # H D A | OVER UNDER | HOME AWAY | 1X X2 12 | YES NO
+    line: Mapped[float] = mapped_column(Float, default=0.0)
+    odds_taken: Mapped[float] = mapped_column(Float)
+    bookmaker: Mapped[str | None] = mapped_column(String(40))
+    model_prob: Mapped[float | None] = mapped_column(Float)
+    implied_prob: Mapped[float | None] = mapped_column(Float)
+    fair_prob: Mapped[float | None] = mapped_column(Float)
+    expected_value: Mapped[float | None] = mapped_column(Float)
+    confidence: Mapped[str | None] = mapped_column(String(10))
+    verdict: Mapped[str | None] = mapped_column(String(30))
+    model_name: Mapped[str | None] = mapped_column(String(30))
+    prediction_run_id: Mapped[str | None] = mapped_column(String(40))
+    odds_collected_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    event_start: Mapped[dt.datetime] = mapped_column(DateTime)  # UTC
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)  # frozen copy, never updated
+    result: Mapped[str] = mapped_column(String(12), default="pending")
+    # pending | won | lost | void | half_won | half_lost
+    final_score: Mapped[str | None] = mapped_column(String(20))
+    settled_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    settlement_note: Mapped[str | None] = mapped_column(Text)
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow)
+    last_success_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Notification(Base):
+    """In-app notification (inbox) + push delivery status. ``dedupe_key`` prevents duplicates."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "dedupe_key", name="uq_notification_dedupe"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # reminder | kickoff | result | settled | daily_summary | data_change | test
+    dedupe_key: Mapped[str] = mapped_column(String(120))
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(String(200))  # deep link inside the app, e.g. #/picks/<id>
+    slip_id: Mapped[int | None] = mapped_column(ForeignKey("slips.id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    read_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    push_status: Mapped[str] = mapped_column(String(20), default="pending")
+    # pending | sent | failed | no_subscription | disabled
+    push_attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class DailyReport(Base):
+    __tablename__ = "daily_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # morning | update | evening
+    prediction_run_id: Mapped[str | None] = mapped_column(String(40))
+    content: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
 # --------------------------------------------------------------------------- engine/session
 
 _engines: dict[str, Engine] = {}

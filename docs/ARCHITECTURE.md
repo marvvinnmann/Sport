@@ -29,7 +29,8 @@ flowchart LR
     subgraph Apps["Interfaces"]
         CLI["CLI (Typer)<br/>sportpred …"]
         API["REST API (FastAPI)"]
-        UI["Dashboard (Streamlit)<br/>7 pages"]
+        UI["Research dashboard (Streamlit)<br/>7 pages"]
+        PWA["Android app (installable web app)<br/>/app/ — Suggestions · Strategies<br/>Test My Picks · My Picks · Reports"]
         SCH["Scheduler<br/>daily job"]
     end
 
@@ -41,6 +42,9 @@ flowchart LR
     DB --> WF
     WF --> REP["reports/ (parquet, JSON)"]
     DB --> API & UI
+    API --> PWA
+    SCH --> TICK["tick every 10 min<br/>settle · remind · Web Push"]
+    TICK --> PUSH["Phones (push)"]
     REP --> UI & API
     CLI --> Data & Engine
     SCH --> CLI
@@ -100,7 +104,19 @@ src/sportpred/
     paper.py           paper-trading ledger and settlement
     analysis.py        form tables, head-to-head, league table
     jobs.py            daily job + markdown report
-  api/main.py          FastAPI app
+  auth.py              accounts: scrypt password hashes, hashed bearer tokens, throttling
+  services/users.py    user preferences, limits, time-zone conversion (provider times are UK time)
+  services/suggestions.py  Best Suggestions: classes, risk, ranking score, stake range, reasons
+  services/strategies.py   strategy recommendations with historical evidence and status
+  services/evidence.py     reads reports/strategy_evidence.csv etc.
+  services/slips.py        Test My Picks: simulated slips with frozen snapshots; My Picks statistics
+  services/settlement.py   verified-result settlement for 1X2, DC, O/U, AH (quarter lines), BTTS, multiples
+  services/notifications.py in-app inbox, deduplication, reminders, daily summary, Web Push (VAPID)
+  services/reports.py      Daily Sports Intelligence (morning / update / evening)
+  api/main.py          FastAPI app (research API) + mounts the app API and the Android web app
+  api/app_api.py       Android app API under /api/v1
+  web/                 the Android app: index.html, app.js (routing), pages.js, components.js, api.js,
+                       styles.css, sw.js (offline + push), manifest, icons, vendored Preact+htm (13 KB)
 app/                   Streamlit dashboard (main.py + pages/)
 tests/                 pytest suite (simulated data only)
 scripts/               league screening, database backup
@@ -120,6 +136,14 @@ data/                  local only: database, raw downloads, walk-forward files (
 | `predictions` | append-only predictions (one `run_id` per run) with probabilities, intervals, odds, EV, verdict, reasons |
 | `paper_bets` | hypothetical bets for value recommendations, settled after the match with CLV |
 | `backtest_runs` | saved backtest configurations and summaries (reserved for future use) |
+| `users` / `auth_tokens` | app accounts (password hash only) and login tokens (SHA-256 fingerprint only) |
+| `slips` / `slip_legs` | users' simulated picks; each leg stores a frozen JSON snapshot of odds and prediction |
+| `notifications` | in-app inbox + push delivery status; unique `(user_id, dedupe_key)` prevents duplicates |
+| `push_subscriptions` | one row per phone/browser that enabled push |
+| `daily_reports` | stored Daily Sports Intelligence reports |
+
+Four datasets are never mixed: historical backtests (parquet files), live predictions (`predictions`),
+automatic paper trading (`paper_bets`) and users' simulated picks (`slips`).
 
 ## Data flow for a live prediction
 
